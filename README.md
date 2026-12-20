@@ -45,6 +45,74 @@
 | 地図に描く | UMAP で2次元にする | umap-learn |
 | 確かめる | 郷土料理の2割を隠し、料理から抜いた食材を当てる | `experiments/01_map/` |
 
+### 数式とアーキテクチャ
+
+下の図と式は、`scripts/04_train_map.py`（学習）と `scripts/05_build_page.py`（地図）、`app/template.html`（道）の中身をそのまま書いたものです。
+
+```mermaid
+flowchart TB
+  A[FlavorGraph<br>食材どうし 111,355本] --> G
+  B[郷土料理 1,351品<br>NPMI 2,516本] --> G
+  C[FlavorGraph<br>食材と香りの成分 35,775本] --> G
+  G[3層のグラフ<br>8,461点] --> W[重みつき<br>ランダムウォーク]
+  W --> S[skip-gram +<br>negative sampling<br>64次元]
+  S -->|5回学習して<br>つなげる| E[320次元の<br>食材ベクトル]
+  E --> L[SLERP<br>あいだの道]
+  E --> U[UMAP<br>2次元の地図]
+```
+
+**1. つながりを1つにする**
+
+郷土料理で一緒に使われる度合い（NPMI）。$k$：両方を使う料理の数、$c_a, c_b$：それぞれを使う料理の数、$N$：料理の数。
+
+$$\mathrm{NPMI}(a,b)=\frac{\log \dfrac{k\,N}{c_a\,c_b}}{-\log \dfrac{k}{N}}$$
+
+$k \ge 2$ かつ $\mathrm{NPMI}>0$ の組だけを、つながりの重み $w_{\mathrm{jp}}(a,b)$ にする。世界のレシピと香りの成分は、FlavorGraph の score をそのまま重みにする（0 のときは 0.1）。
+
+**2. 網の上を歩く**
+
+いまの食材 $v$ から、まずどのつながり（層 $\ell$）を通るかを選ぶ。
+
+$$P(\ell \mid v)\ \propto\ \lambda_\ell\cdot \mathbb{1}[\deg_\ell(v)>0]\cdot g_\ell(v),\qquad g_{\mathrm{jp}}(v)=\frac{\deg_{\mathrm{jp}}(v)}{\deg_{\mathrm{jp}}(v)+60},\quad g_{\mathrm{world}}=g_{\mathrm{chem}}=1$$
+
+$\lambda_{\mathrm{world}}=0.1,\ \lambda_{\mathrm{jp}}=1.0,\ \lambda_{\mathrm{chem}}=0.03$。次に、その層の重みに比例して次の食材 $u$ を選ぶ。
+
+$$P(u \mid v,\ell)=\frac{w_\ell(v,u)}{\sum_{u'} w_\ell(v,u')}$$
+
+1本の道は24歩。1回の学習（epoch）で、全部の食材から10本ずつ、郷土料理につながる食材からはさらに40本ずつ歩く。1つ前の食材だけを見て次を決める（node2vec で $p=q=1$ にあたる）。
+
+**3. 近くに出てくる食材を覚える**
+
+道の上で前後2歩以内に出た組 $(c,o)$ について、食材の表 $\mathbf{v}$ と文脈の表 $\mathbf{u}$（どちらも 8,461×64）を学習する。$\sigma$ はシグモイド関数。
+
+$$\mathcal{L}=-\log\sigma(\mathbf{v}_c^{\top}\mathbf{u}_o)-\sum_{k=1}^{8}\log\sigma(-\mathbf{v}_c^{\top}\mathbf{u}_{n_k}),\qquad n_k\sim P_n(x)\propto f(x)^{0.75}$$
+
+$f(x)$ は道に出てきた回数。Adam、学習率 0.01 から直線で下げる、バッチ 32,768、10 epoch。
+5回（seed 0〜4）学習し、それぞれ平均を引いて長さを1にそろえてから、つなげて320次元にする。
+
+$$\tilde{\mathbf{x}}=\frac{\mathbf{x}-\bar{\mathbf{x}}}{\lVert \mathbf{x}-\bar{\mathbf{x}}\rVert},\qquad \mathbf{e}=[\tilde{\mathbf{x}}^{(0)};\dots;\tilde{\mathbf{x}}^{(4)}]\in\mathbb{R}^{320}$$
+
+2つの食材の近さは、コサイン類似度 $\cos(a,b)=\hat{\mathbf{e}}_a^{\top}\hat{\mathbf{e}}_b$。
+
+**4. あいだを歩く**
+
+$\theta=\arccos(\hat{\mathbf{e}}_a^{\top}\hat{\mathbf{e}}_b)$ として、
+
+$$\mathbf{p}(t)=\frac{\sin((1-t)\theta)}{\sin\theta}\,\hat{\mathbf{e}}_a+\frac{\sin(t\theta)}{\sin\theta}\,\hat{\mathbf{e}}_b,\qquad t=\frac{k}{n+1}\ (k=1,\dots,n)$$
+
+それぞれの $\mathbf{p}(t)$ に一番近い食材を、まだ道に出ていないものから選ぶ。紹介ページでは $n=5$。
+
+**5. 平面に描く**
+
+UMAP（n_neighbors=12, min_dist=0.35, metric=cosine, random_state=7）で320次元を2次元にし、0〜1 におさめる。
+
+**確かめ方**
+
+隠した料理から食材を1つ抜き、残りの食材 $R$ との近さの平均で、郷土料理の全食材に順位をつける。
+
+$$s(x)=\frac{1}{|R|}\sum_{r\in R}\cos(x,r)$$
+
+
 ## 何ができるか
 
 `app/map.html` をブラウザで開くと、次のことができます。
