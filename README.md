@@ -113,6 +113,14 @@ UMAP（n_neighbors=12, min_dist=0.35, metric=cosine, random_state=7）で320次�
 $$s(x)=\frac{1}{|R|}\sum_{r\in R}\cos(x,r)$$
 
 
+**学習の回数と学習曲線**
+
+![学習曲線：損失、当てる力、安定性の1周ごとの変化](experiments/02_runs/fig1.png)
+
+![学習を1・2・3・5・10回やり直して合わせたときの、安定性と当てる力](experiments/02_runs/fig2.png)
+
+損失は3周目でほぼ下がりきり、当てる力も5周目ごろから横ばいになる。やり直す回数を増やすと安定性は上がる（1回 82%、5回 91%、10回 93%）が、当てる力はほとんど変わらない（珍しい食材の順位 29位 → 28位 → 27位）。5回にしているのは、伸びが小さくなり始めるところだから。くわしくは `experiments/02_runs/`。
+
 ## 何ができるか
 
 `app/map.html` をブラウザで開くと、次のことができます。
@@ -152,6 +160,7 @@ python3 scripts/01_fetch_maff.py && python3 scripts/03_build_jp.py
 | `app/map.html` | 味の地図の画面 |
 | `data/` | 加工したデータと出典（`data/README.md`） |
 | `experiments/01_map/` | 地図の作り方と精度 |
+| `experiments/02_runs/` | 学習の回数と学習曲線 |
 | `scripts/` | データを集めて地図を作るコード |
 
 ## ライセンス
