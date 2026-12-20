@@ -1,0 +1,10 @@
+data/raw/
+__pycache__/
+.venv/
+.DS_Store
+# 公開しない作業メモ（2026-12-20 本人の判断）
+research/
+ideas/
+docs/
+site/
+.claude/

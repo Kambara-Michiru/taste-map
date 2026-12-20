@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>味の地図</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#191919;--sub:#666;--line:#e7e7e7;--w:#257de0;--j:#f47230;--b:#00b894;--wash:#f4f4f4}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--ink:#efefef;--sub:#9c9c9c;--line:#303030;--w:#338ced;--j:#e76624;--b:#00a888;--wash:#262626}}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template:auto 1fr/1fr 370px;background:var(--bg);color:var(--ink);font:14px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 8px 0 0}h2{font-size:14px;margin:20px 0 6px}h2:first-child{margin-top:0}
+input[type=search],button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;min-height:34px}
+input[type=search]{width:170px;font-size:16px}button{cursor:pointer}button:hover{background:var(--wash)}:focus-visible{outline:2px solid var(--w);outline-offset:1px}
+label{display:flex;align-items:center;gap:6px}#map{position:relative;overflow:hidden;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#key{position:absolute;left:12px;bottom:10px;background:var(--bg);padding:6px 10px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--sub);pointer-events:none}
+.d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;flex:none}.d.w{background:var(--w)}.d.j{background:var(--j)}.d.b{background:var(--b)}
+#tip{position:absolute;display:none;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:13px;white-space:nowrap}
+aside{border-left:1px solid var(--line);overflow:auto;padding:16px}aside p{margin:4px 0;color:var(--sub);font-size:13px}
+ol,ul{list-style:none;margin:0;padding:0}li{padding:5px 0;border-bottom:1px solid var(--line)}li>button{border:0;padding:0 4px 0 0;min-height:28px;font-weight:600;background:none}li small{display:block;color:var(--sub);font-size:12.5px}
+a{color:inherit}.r{display:flex;gap:8px;margin:8px 0}summary{cursor:pointer;color:var(--sub);margin-top:20px}#msg{color:var(--sub);font-size:13px}
+@media(max-width:760px){body{grid-template:auto 52dvh auto/1fr;height:auto}aside{border-left:0;border-top:1px solid var(--line)}input[type=search]{width:120px}}
+</style></head><body>
+<header><h1>味の地図</h1>
+<label>出発 <input type="search" id="a" list="all"></label><label>到着 <input type="search" id="b" list="all"></label>
+<label>途中の数 <input type="range" id="n" min="1" max="8" value="5"><span id="nv">5</span></label>
+<button id="rand">おまかせ</button><button id="fit">全体を見る</button><span id="msg" role="status"></span><datalist id="all"></datalist></header>
+<div id="map"><canvas id="c" aria-label="食材の地図。同じ内容は横の一覧でも読めます"></canvas><div id="tip"></div>
+<div id="key"><div><i class="d j"></i>郷土料理だけ</div><div><i class="d b"></i>両方にある</div><div><i class="d w"></i>世界のレシピだけ</div></div></div>
+<aside><section id="path"></section><section id="one"></section>
+<details><summary>この地図について</summary><p>一緒に使われやすい食材が近くなるように、食材の位置を64個の数字で学習し、5回分を合わせています。道と「近い食材」はその数字で計算し、画面の位置はそれを平面に押しつぶしたおおよそのものです。</p><p>近いことは、おいしいことの保証ではありません。出てくる料理が少ない食材の位置はあてになりません。世界のレシピのデータは強いつながりだけを集めたものなので、「つながりがない」は「誰も試していない」という意味ではありません。</p>
+<p>出典: 農林水産省「<a href="https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/index.html">うちの郷土料理</a>」をもとに加工して作成。<a href="https://github.com/lamypark/FlavorGraph">FlavorGraph</a>（Apache-2.0）</p></details></aside>
+<script>
+const D=/*DATA*/null,N=D.nodes.map((n,i)=>({i,name:n[0],kind:n[1],dishes:n[2],x:n[3],y:n[4]})),$=id=>document.getElementById(id),dim=D.dim;
+const raw=new Int8Array(Uint8Array.from(atob(D.vec),c=>c.charCodeAt(0)).buffer);
+const V=N.map((_,i)=>{const v=Float32Array.from(raw.subarray(i*dim,i*dim+dim)),l=Math.hypot(...v);return v.map(x=>x/l)});
+const dot=(a,b)=>{let s=0;for(let i=0;i<dim;i++)s+=a[i]*b[i];return s},key=(a,b)=>a<b?a+"_"+b:b+"_"+a;
+const J=new Map(D.jp.map(e=>[key(e[0],e[1]),e])),W=new Map(D.world.map(e=>[key(e[0],e[1]),e[2]])),by=new Map(N.map(n=>[n.name,n.i]));
+for(const n of [...N].sort((a,b)=>a.name.localeCompare(b.name,"ja"))){const o=document.createElement("option");o.value=n.name;$("all").append(o)}
+let A=null,B=null,sel=null,path=[],hov=null,view={k:1,x:0,y:0},w=0,h=0;
+function el(t,txt,p){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(p)p.append(e);return e}
+function near(p,skip,n){return N.map(o=>[o.i,dot(p,V[o.i])]).filter(o=>!skip.has(o[0])).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+function walk(a,b,n){const c=Math.min(1,Math.max(-1,dot(V[a],V[b]))),t=Math.acos(c),s=Math.sin(t)||1e-6,out=[a],skip=new Set([a,b]);
+ for(let k=1;k<=n;k++){const u=k/(n+1),p=V[a].map((x,i)=>(Math.sin((1-u)*t)*x+Math.sin(u*t)*V[b][i])/s),j=near(p,skip,1)[0][0];skip.add(j);out.push(j)}return[...out,b]}
+function item(ul,i,from){const li=el("li",null,ul);el("i",null,li).className="d "+N[i].kind;const b=el("button",N[i].name,li);b.onclick=()=>pick(i);
+ if(from!=null){const e=J.get(key(i,from)),g=W.get(key(i,from)),s=el("small",null,li);
+  if(e){s.append(`${N[from].name}と一緒の郷土料理 ${e[2]}品：`);e[3].forEach((d,k)=>{if(k)s.append("、");const l=el("a",`${D.dishes[d][0]}（${D.dishes[d][1]}）`,s);l.href=D.dishes[d][2];l.target="_blank";l.rel="noopener"})}
+  else s.append(g!=null?`${N[from].name}とは世界のレシピでつながりあり`:`${N[from].name}とのつながりは、このデータにはない`)}}
+function showPath(){const p=$("path");p.replaceChildren();path=[];if(A==null||B==null){if(sel==null)el("p","食材を押すか、出発と到着を選んでください。",p);return}
+ path=walk(A,B,+$("n").value);el("h2",`${N[A].name} から ${N[B].name} まで`,p);const ol=el("ol",null,p);path.forEach((i,k)=>item(ol,i,k?path[k-1]:null))}
+function showOne(){const p=$("one");p.replaceChildren();if(sel==null)return;const n=N[sel];el("h2",n.name,p);
+ el("p",!n.dishes?"郷土料理のデータには出てこない":`郷土料理 ${n.dishes}品で使われている`,p);const r=el("div",null,p);r.className="r";
+ el("button","ここから出発",r).onclick=()=>{A=sel;sync()};el("button","ここへ到着",r).onclick=()=>{B=sel;sync()};
+ const all=near(V[sel],new Set([sel]),N.length),met=o=>J.has(key(sel,o[0]))||W.has(key(sel,o[0]));
+ el("h2","近い食材",p);let u=el("ul",null,p);all.slice(0,8).forEach(o=>item(u,o[0],sel));
+ el("h2","近いのに、データにつながりがない食材",p);u=el("ul",null,p);all.filter(o=>!met(o)).slice(0,8).forEach(o=>item(u,o[0]))}
+function pick(i){sel=i;showPath();showOne();draw();$("one").scrollIntoView({block:"nearest"})}
+function sync(){$("a").value=A==null?"":N[A].name;$("b").value=B==null?"":N[B].name;$("msg").textContent=A!=null&&A===B?"出発と到着に別の食材を選んでください":"";if(A!=null&&A===B)B=null;showPath();showOne();if(path.length)fit(path);draw()}
+for(const id of["a","b"])$(id).onchange=e=>{const v=e.target.value.trim(),i=by.get(v);if(v&&i==null){$("msg").textContent=`「${v}」は地図にありません`;return}if(id=="a")A=i??null;else B=i??null;sel=null;sync()};
+$("n").oninput=()=>{$("nv").textContent=$("n").value;showPath();draw()};
+$("rand").onclick=()=>{const j=N.filter(n=>n.kind!="w"&&n.dishes>=5),g=N.filter(n=>n.kind=="w"),r=x=>x[Math.random()*x.length|0].i;A=r(j);B=r(g);sel=null;sync()};
+$("fit").onclick=()=>{fit(N.map(n=>n.i));draw()};
+const cv=$("c"),g=cv.getContext("2d"),sx=n=>n.x*view.k+view.x,sy=n=>n.y*view.k+view.y;
+function fit(ids){const X=ids.map(i=>N[i].x),Y=ids.map(i=>N[i].y),a=Math.min(...X),b=Math.max(...X),c=Math.min(...Y),d=Math.max(...Y),m=70;
+ view.k=Math.min((w-2*m)/Math.max(b-a,.08),(h-2*m)/Math.max(d-c,.08));view.x=w/2-(a+b)/2*view.k;view.y=h/2-(c+d)/2*view.k}
+function draw(){const s=getComputedStyle(document.documentElement),C=k=>s.getPropertyValue("--"+k),r=devicePixelRatio;g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ const on=new Set(path);if(sel!=null)on.add(sel);const dimmed=path.length>0;
+ for(const n of N){const x=sx(n),y=sy(n);if(x<-9||y<-9||x>w+9||y>h+9)continue;g.globalAlpha=dimmed&&!on.has(n.i)?.28:1;g.beginPath();g.arc(x,y,on.has(n.i)?7:4.5,0,7);g.fillStyle=C(n.kind);g.fill();g.lineWidth=2;g.strokeStyle=C("bg");g.stroke()}
+ g.globalAlpha=1;if(path.length){g.beginPath();path.forEach((i,k)=>g[k?"lineTo":"moveTo"](sx(N[i]),sy(N[i])));g.lineWidth=2;g.strokeStyle=C("ink");g.stroke();
+  for(const i of path){g.beginPath();g.arc(sx(N[i]),sy(N[i]),7,0,7);g.fillStyle=C(N[i].kind);g.fill();g.strokeStyle=C("bg");g.stroke()}}
+ if(sel!=null){g.beginPath();g.arc(sx(N[sel]),sy(N[sel]),10,0,7);g.strokeStyle=C("ink");g.lineWidth=2;g.stroke()}
+ const boxes=[];g.textBaseline="middle";g.lineJoin="round";
+ const order=[...N].sort((a,b)=>on.has(b.i)-on.has(a.i)||b.dishes-a.dishes);
+ for(const n of order){const x=sx(n),y=sy(n),hi=on.has(n.i);if(x<0||y<0||x>w||y>h)continue;g.font=(hi?"600 14px ":"12px ")+"system-ui,'Hiragino Sans',sans-serif";const t=g.measureText(n.name).width;
+  const spots=[[x+9,y],[x-9-t,y],[x-t/2,y-16],[x-t/2,y+16]].slice(0,hi?4:1);let q=null;
+  for(const[p,z]of spots){const b=[p-3,z-9,p+t+3,z+9];if(p>=2&&p+t<=w-2&&!boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])){q=[p,z,b];break}}
+  if(!q)continue;boxes.push(q[2]);g.globalAlpha=dimmed&&!hi?.4:1;g.lineWidth=4;g.strokeStyle=C("bg");g.strokeText(n.name,q[0],q[1]);g.fillStyle=C(hi?"ink":"sub");g.fillText(n.name,q[0],q[1])}g.globalAlpha=1}
+function hit(e,lim=18){const b=cv.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let m=null,d=lim;for(const n of N){const q=Math.hypot(sx(n)-x,sy(n)-y);if(q<d){d=q;m=n}}return m}
+const P=new Map();let moved=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size==1)moved=0};
+cv.onpointermove=e=>{const t=$("tip"),o=P.get(e.pointerId);if(o){const q=[...P.values()].map(v=>[...v]);P.set(e.pointerId,[e.clientX,e.clientY]);const z=[...P.values()];moved+=Math.hypot(e.clientX-o[0],e.clientY-o[1]);
+  if(z.length==1){view.x+=e.clientX-o[0];view.y+=e.clientY-o[1]}else{const L=v=>Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]),b=cv.getBoundingClientRect();zoom(L(z)/(L(q)||1),(z[0][0]+z[1][0])/2-b.left,(z[0][1]+z[1][1])/2-b.top);moved=99}
+  t.style.display="none";draw();return}
+ const n=hit(e);cv.style.cursor=n?"pointer":"grab";if(n){t.textContent=n.name+(n.dishes?`　郷土料理 ${n.dishes}品`:"");t.style.display="block";t.style.left=Math.min(sx(n)+12,w-t.offsetWidth-4)+"px";t.style.top=Math.max(4,sy(n)-38)+"px"}else t.style.display="none"};
+cv.onpointerup=e=>{P.delete(e.pointerId);if(moved<6){const n=hit(e,24);if(n)pick(n.i)}};cv.onpointercancel=e=>P.delete(e.pointerId);cv.onpointerleave=()=>$("tip").style.display="none";
+function zoom(f,x,y){const k=Math.min(60000,Math.max(200,view.k*f));f=k/view.k;view.k=k;view.x=x-(x-view.x)*f;view.y=y-(y-view.y)*f}
+cv.addEventListener("wheel",e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY);draw()},{passive:false});
+let first=true;new ResizeObserver(()=>{w=$("map").clientWidth;h=$("map").clientHeight;cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio;if(first){first=false;fit(N.map(n=>n.i));A=by.get("抹茶")??null;B=by.get("ブルーチーズ")??null;sync()}draw()}).observe($("map"));
+matchMedia("(prefers-color-scheme:dark)").onchange=draw;
+</script></body></html>
