@@ -34,4 +34,5 @@ data = {"nodes": nodes, "dim": V.shape[1], "vec": base64.b64encode(np.round(V / 
         "world": wl, "jp": jl, "dishes": [[info[x]["name"], info[x]["pref"], info[x]["url"]] for x in used]}
 out = (T.ROOT / "app/template.html").read_text().replace("/*DATA*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
 (T.ROOT / "app/map.html").write_text(out)
+(T.ROOT / "app/data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))  # 紹介ページ（index.html）が読む
 print(f"食材 {len(nodes)}（" + "、".join(f"{k} {sum(n[1] == k for n in nodes)}" for k in "jbw") + f"）、{len(out) // 1024} KB、同じ名前 {len(nodes) - len({n[0] for n in nodes})}")

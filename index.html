@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>taste-map</title>
+<meta name="description" content="料理の新しいアイデアを、機械学習でクリエイティブに探す。">
+<style>
+:root{color-scheme:light;--bg:#fff;--plane:#f9f9f9;--ink:#191919;--sub:#666;--line:#e7e7e7;--w:#257de0;--j:#f47230;--b:#00b894;--btn:#1b64be}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--plane:#0b0b0b;--ink:#efefef;--sub:#9c9c9c;--line:#303030;--w:#338ced;--j:#e76624;--b:#00a888;--btn:#338ced}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.8 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+a{color:inherit}:focus-visible{outline:2px solid var(--w);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{padding:40px 0 16px}h1{font-size:40px;line-height:1.2;margin:0}h2,.lead{word-break:keep-all;overflow-wrap:anywhere}
+.lead{margin:8px 0 0;font-size:18px;color:var(--sub)}
+#stage{position:relative;height:min(62vh,600px);min-height:340px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+#hint{position:absolute;left:14px;top:12px;margin:0;font-size:14px;color:var(--sub);background:var(--bg);padding:2px 8px;border-radius:6px;pointer-events:none}
+#key{position:absolute;right:12px;bottom:10px;display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:flex-end;font-size:12px;color:var(--sub);background:var(--bg);padding:4px 10px;border-radius:6px;pointer-events:none}
+.d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.d.w{background:var(--w)}.d.j{background:var(--j)}.d.b{background:var(--b)}
+#path{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:14px 0 0;padding:0;list-style:none;min-height:34px}
+#path li{display:flex;align-items:center;gap:6px;font-weight:600}#path li+li:before{content:"→";color:var(--sub);font-weight:400;margin-right:2px}
+section{padding:72px 0 0}h2{font-size:26px;line-height:1.4;margin:0 0 12px}
+p{margin:0 0 12px;max-width:42em}.note{font-size:14px;color:var(--sub)}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:24px 0 12px;padding:0;list-style:none}
+.cards li{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.cards b{display:block;font-size:20px;margin-bottom:10px}
+.cards dl{margin:0;display:grid;gap:8px}.cards dt{font-size:12.5px;color:var(--sub);line-height:1.5}.cards dd{margin:0;font-size:22px;font-weight:600;line-height:1.3}.cards dd.none{font-size:15px;color:var(--sub);font-weight:400}
+.flow{display:grid;grid-template-columns:1.3fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:10px;margin:24px 0 16px;padding:0;list-style:none}
+.flow>li{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg);font-size:15px;line-height:1.6;height:100%;display:flex;flex-direction:column;justify-content:center}
+.flow>li.arrow{border:0;padding:0;background:none;color:var(--sub);font-size:20px;align-items:center}
+.flow small{display:block;color:var(--sub);font-size:12.5px}.flow .src{display:grid;gap:6px}.flow .src span{display:flex;align-items:center}
+footer{margin:80px 0 0;padding:40px 0 48px;border-top:1px solid var(--line)}
+.go{display:inline-block;background:var(--btn);color:#fff;text-decoration:none;font-weight:600;padding:12px 28px;border-radius:8px;min-height:44px}
+.go:hover{filter:brightness(1.1)}.links{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin-bottom:28px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.flow{grid-template-columns:1fr}.flow>li.arrow{height:auto;line-height:1}.flow>li.arrow span{display:none}.flow>li.arrow:after{content:"↓"}}
+@media(max-width:520px){.wrap{padding:0 16px}h1{font-size:32px}.lead{font-size:16px}#stage{height:420px}.cards{grid-template-columns:1fr 1fr}.cards li{padding:12px}}
+</style></head><body>
+<div class="wrap">
+<header><h1>taste-map</h1><p class="lead">料理の新しいアイデアを、<wbr>機械学習で<wbr>クリエイティブに探す。</p></header>
+
+<div id="stage"><canvas id="c" aria-label="食材の地図。道は下に文字でも出ます"></canvas>
+<p id="hint">食材を2つ押すと、そのあいだの道が出ます。</p>
+<div id="key"><span><i class="d j"></i>郷土料理だけ</span><span><i class="d b"></i>両方にある</span><span><i class="d w"></i>世界のレシピだけ</span></div></div>
+<ol id="path" aria-live="polite"></ol>
+
+<section><h2>世界のデータにない、<wbr>日本の味</h2>
+<p>世界のレシピのデータには、山椒やみょうがのような日本の食材がほとんど入っていません。そこで、農林水産省「うちの郷土料理」の1,351品を重ねて、穴を埋めています。</p>
+<ul class="cards">
+<li><b>みょうが</b><dl><dt>世界のレシピで一緒に使われる相手</dt><dd class="none">見つからない</dd><dt>郷土料理で使われている料理</dt><dd>26品</dd></dl></li>
+<li><b>麹</b><dl><dt>世界のレシピで一緒に使われる相手</dt><dd class="none">見つからない</dd><dt>郷土料理で使われている料理</dt><dd>15品</dd></dl></li>
+<li><b>納豆</b><dl><dt>世界のレシピで一緒に使われる相手</dt><dd class="none">見つからない</dd><dt>郷土料理で使われている料理</dt><dd>5品</dd></dl></li>
+<li><b>山椒</b><dl><dt>世界のレシピで一緒に使われる相手</dt><dd>2</dd><dt>郷土料理で使われている料理</dt><dd>29品</dd></dl></li>
+<li><b>しそ</b><dl><dt>世界のレシピで一緒に使われる相手</dt><dd>7</dd><dt>郷土料理で使われている料理</dt><dd>47品</dd></dl></li>
+</ul>
+<p class="note">左と右は数え方が違うので、大きさは直接くらべられません。</p>
+<p>それでも残る穴は、自分で食べて言葉にし、地図に書き足していく予定です。</p></section>
+
+<section><h2>仕組み</h2>
+<ol class="flow">
+<li><div class="src"><span><i class="d w"></i>世界のレシピ（FlavorGraph）</span><span><i class="d j"></i>郷土料理（農林水産省）</span><span><i class="d" style="background:var(--sub)"></i>香りの成分</span></div></li>
+<li class="arrow" aria-hidden="true"><span>→</span></li>
+<li>3つを1つにつなぐ</li>
+<li class="arrow" aria-hidden="true"><span>→</span></li>
+<li>つながりの上を歩いて、近くに出てくる食材を覚える</li>
+<li class="arrow" aria-hidden="true"><span>→</span></li>
+<li>食材の地図</li>
+</ol>
+<p>食材どうしの「一緒に使われやすさ」を機械学習で覚えさせ、食材を1枚の地図に並べました。</p>
+<p class="note">地図で近いことは、おいしいことの保証ではありません。試すきっかけとして使ってください。</p></section>
+</div>
+
+<footer><div class="wrap">
+<div class="links"><a class="go" href="app/map.html">地図で遊ぶ</a><a href="https://github.com/Kambara-Michiru/taste-map">GitHub で中身を見る</a></div>
+<p class="note">「うちの郷土料理」（農林水産省）を加工して作成。FlavorGraph（Apache-2.0）。</p>
+</div></footer>
+
+<script>
+const $=id=>document.getElementById(id),cv=$("c"),g=cv.getContext("2d");
+let N=[],V=[],dim=0,A=null,B=null,path=[],hov=null,w=0,h=0,box=null;
+const dot=(a,b)=>{let s=0;for(let i=0;i<dim;i++)s+=a[i]*b[i];return s};
+function walk(a,b,n){const t=Math.acos(Math.min(1,Math.max(-1,dot(V[a],V[b])))),s=Math.sin(t)||1e-6,out=[a],skip=new Set([a,b]);
+ for(let k=1;k<=n;k++){const u=k/(n+1),p=V[a].map((x,i)=>(Math.sin((1-u)*t)*x+Math.sin(u*t)*V[b][i])/s);let best=-2,j=-1;
+  for(let i=0;i<N.length;i++){if(skip.has(i))continue;const d=dot(p,V[i]);if(d>best){best=d;j=i}}skip.add(j);out.push(j)}return[...out,b]}
+function list(){const ol=$("path");ol.replaceChildren();const ids=path.length?path:A!=null?[A]:[];
+ for(const i of ids){const li=document.createElement("li"),d=document.createElement("i");d.className="d "+N[i].kind;li.append(d,N[i].name);ol.append(li)}
+ $("hint").textContent=A!=null&&B==null?`${N[A].name} から、もう1つ押してください。`:"食材を2つ押すと、そのあいだの道が出ます。"}
+const sx=n=>box.x+n.x*box.k,sy=n=>box.y+n.y*box.k;
+function layout(){const m=w<520?28:48,X=N.map(n=>n.x),Y=N.map(n=>n.y),a=Math.min(...X),b=Math.max(...X),c=Math.min(...Y),d=Math.max(...Y),k=Math.min((w-2*m)/(b-a),(h-2*m-30)/(d-c));
+ box={k,x:w/2-(a+b)/2*k,y:(h+20)/2-(c+d)/2*k}}
+function draw(){if(!N.length)return;const s=getComputedStyle(document.documentElement),C=v=>s.getPropertyValue("--"+v),r=devicePixelRatio;g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ const on=new Set(path);if(A!=null)on.add(A);const dim2=on.size>0;
+ for(const n of N){g.globalAlpha=dim2&&!on.has(n.i)?.25:.9;g.beginPath();g.arc(sx(n),sy(n),n.i===hov?6:3.5,0,7);g.fillStyle=C(n.kind);g.fill()}
+ g.globalAlpha=1;if(path.length){g.beginPath();path.forEach((i,k)=>g[k?"lineTo":"moveTo"](sx(N[i]),sy(N[i])));g.lineWidth=2;g.strokeStyle=C("ink");g.stroke()}
+ for(const i of on){g.beginPath();g.arc(sx(N[i]),sy(N[i]),7,0,7);g.fillStyle=C(N[i].kind);g.fill();g.lineWidth=2;g.strokeStyle=C("bg");g.stroke()}
+ const taken=[],put=(n,hi)=>{g.font=(hi?"600 14px ":"12px ")+"system-ui,'Hiragino Sans',sans-serif";const t=g.measureText(n.name).width,x=sx(n),y=sy(n);
+  for(const[p,q]of[[x+10,y],[x-10-t,y],[x-t/2,y-16],[x-t/2,y+16]].slice(0,hi?4:1)){const b=[p-3,q-9,p+t+3,q+9];if(p<2||p+t>w-2||taken.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;
+   taken.push(b);g.lineWidth=4;g.lineJoin="round";g.strokeStyle=C("bg");g.strokeText(n.name,p,q);g.fillStyle=C(hi?"ink":"sub");g.fillText(n.name,p,q);return}};
+ g.textBaseline="middle";taken.push([0,0,w,40],[w-300,h-34,w,h]);
+ for(const i of on)put(N[i],true);if(hov!=null&&!on.has(hov))put(N[hov],true);
+ if(!dim2)for(const n of [...N].sort((a,b)=>b.dishes-a.dishes).slice(0,40))put(n,false)}
+function hit(e){const b=cv.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let m=null,d=e.pointerType==="touch"?26:16;
+ for(const n of N){const q=Math.hypot(sx(n)-x,sy(n)-y);if(q<d){d=q;m=n.i}}return m}
+cv.addEventListener("pointermove",e=>{const m=hit(e);if(m!==hov){hov=m;draw()}});
+cv.addEventListener("pointerleave",()=>{hov=null;draw()});
+cv.addEventListener("click",e=>{const m=hit(e);if(m==null)return;if(A==null||B!=null){A=m;B=null;path=[]}else if(m!==A){B=m;path=walk(A,B,5)}list();draw()});
+fetch("app/data.json").then(r=>r.json()).then(D=>{dim=D.dim;const raw=new Int8Array(Uint8Array.from(atob(D.vec),c=>c.charCodeAt(0)).buffer);
+ N=D.nodes.map((n,i)=>({i,name:n[0],kind:n[1],dishes:n[2],x:n[3],y:n[4]}));
+ V=N.map((_,i)=>{const v=Float32Array.from(raw.subarray(i*dim,i*dim+dim)),l=Math.hypot(...v);return v.map(x=>x/l)});
+ const by=new Map(N.map(n=>[n.name,n.i]));A=by.get("抹茶");B=by.get("ブルーチーズ");if(A!=null&&B!=null)path=walk(A,B,5);layout();list();draw()})
+ .catch(()=>{$("hint").textContent="地図を読みこめませんでした。下の「地図で遊ぶ」から開けます。"});
+new ResizeObserver(()=>{w=$("stage").clientWidth;h=$("stage").clientHeight;cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio;if(N.length)layout();draw()}).observe($("stage"));
+matchMedia("(prefers-color-scheme:dark)").onchange=draw;
+</script></body></html>
