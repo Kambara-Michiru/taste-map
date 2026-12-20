@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>学習の回数と学習曲線</title>
+<style>
+:root{--bg:#fff;--ink:#191919;--sub:#666;--grid:#e6e6e6;--s1:#257de0;--s2:#f47230}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif}
+.fig{width:1200px;height:520px;box-sizing:border-box;padding:28px 36px}
+h2{margin:0 0 4px;font-size:22px}
+.lead{margin:0 0 10px;color:var(--sub);font-size:14px}
+svg text{font-family:inherit}
+</style>
+<body>
+<div id="figs"></div>
+<script>
+const P=new URLSearchParams(location.search),only=P.get("fig");
+const C={ink:"#191919",sub:"#666",grid:"#e6e6e6",s1:"#257de0",s2:"#f47230"};
+const NS="http://www.w3.org/2000/svg";
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+function txt(p,x,y,s,o={}){const e=el("text",{x,y,"font-size":o.size||13,fill:o.fill||C.sub,"text-anchor":o.anchor||"start","font-weight":o.weight||400},p);e.textContent=s;return e}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+// 1枚のグラフ。series: [{name,color,pts:[[x,y]],band:[[x,lo,hi]],thin:[[[x,y]]], label}]
+function panel(svg,{x,y,w,h,title,xlab,ylab,xs,ylim,ticksY,fmt,series,note,xticks}){
+  const g=el("g",{transform:`translate(${x},${y})`},svg);
+  txt(g,0,0,title,{size:16,fill:C.ink,weight:700});
+  if(note)txt(g,0,20,note,{size:12});
+  const top=60,L=52,pw=w-L-44,ph=h-top-46;
+  const X=v=>L+(v-xs[0])/(xs[1]-xs[0])*pw, Y=v=>top+ph-(v-ylim[0])/(ylim[1]-ylim[0])*ph;
+  for(const t of ticksY){el("line",{x1:L,x2:L+pw,y1:Y(t),y2:Y(t),stroke:C.grid},g);txt(g,L-8,Y(t)+4,fmt(t),{anchor:"end",size:12})}
+  el("line",{x1:L,x2:L+pw,y1:top+ph,y2:top+ph,stroke:"#bbb"},g);
+  for(const t of xticks){txt(g,X(t),top+ph+18,String(t),{anchor:"middle",size:12})}
+  txt(g,L+pw/2,top+ph+38,xlab,{anchor:"middle",size:12});
+  txt(g,L-44,top-14,ylab,{size:12});
+  for(const s of series){
+    for(const t of s.thin||[])el("polyline",{points:t.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:s.color,"stroke-opacity":.18,"stroke-width":1},g);
+    if(s.band)for(const b of s.band)el("line",{x1:X(b[0]),x2:X(b[0]),y1:Y(b[1]),y2:Y(b[2]),stroke:s.color,"stroke-opacity":.45,"stroke-width":6,"stroke-linecap":"round"},g);
+    el("polyline",{points:s.pts.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:s.color,"stroke-width":2},g);
+    for(const p of s.pts)el("circle",{cx:X(p[0]),cy:Y(p[1]),r:4,fill:s.color,stroke:"#fff","stroke-width":2},g);
+    if(s.label){const p=s.pts[s.pts.length-1];txt(g,X(p[0])+8,Y(p[1])+(s.dy||4),s.label,{fill:C.ink,size:12})}
+    if(s.values)for(const p of s.pts)txt(g,X(p[0]),Y(p[1])-12,fmt(p[1]),{anchor:"middle",size:12,fill:C.ink});
+  }
+}
+function fig(id,title,lead){
+  const d=document.createElement("div");d.className="fig";d.id="fig"+id;
+  d.innerHTML=`<h2>${title}</h2><p class="lead">${lead}</p>`;
+  if(only&&only!=id)d.style.display="none";
+  document.getElementById("figs").appendChild(d);
+  return el("svg",{width:1128,height:400,viewBox:"0 0 1128 400"},d);
+}
+fetch("results.json").then(r=>r.json()).then(R=>{
+  const E=R.settings.epochs,ep=[...Array(E)].map((_,i)=>i+1),pct=v=>Math.round(v*100)+"%";
+  // 図1 学習曲線
+  const s1=fig(1,"学習曲線（1回の学習、10周）","1周 = 全部の食材から道を歩き直して、近くに出た組をすべて1回ずつ学習すること。");
+  const L=R.loss_per_epoch,lmean=ep.map((e,i)=>[e,mean(L.map(r=>r[i]))]);
+  const lmin=Math.min(...L.flat()),lmax=Math.max(...L.flat());
+  const lo=Math.floor(lmin*10)/10,hi=Math.ceil(lmax*10)/10;
+  panel(s1,{x:0,y:20,w:360,h:370,title:"損失",note:"小さいほど、学習の問題によく答えられている",xlab:"周",ylab:"損失",xs:[1,E],xticks:[1,5,10],ylim:[lo,hi],ticksY:[lo,(lo+hi)/2,hi],fmt:v=>v.toFixed(2),
+    series:[{color:C.s1,pts:lmean,thin:L.map(r=>r.map((v,i)=>[i+1,v]))}]});
+  const CA=Object.values(R.accuracy.curve_per_epoch).flat(); // [run][epoch][4]
+  const rk=ep.map((e,i)=>[e,mean(CA.map(r=>r[i][3]))]);
+  const rkall=CA.flatMap(r=>r.map(x=>x[3]));const rlo=Math.floor(Math.min(...rkall)/10)*10,rhi=Math.ceil(Math.max(...rkall)/10)*10;
+  panel(s1,{x:384,y:20,w:360,h:370,title:"当てる力（珍しい食材）",note:"隠した料理の食材の順位。小さいほど良い",xlab:"周",ylab:"順位の中央値",xs:[1,E],xticks:[1,5,10],ylim:[rhi,rlo],ticksY:[rlo,(rlo+rhi)/2,rhi],fmt:v=>Math.round(v)+"位",
+    series:[{color:C.s1,pts:rk,thin:CA.map(r=>r.map((x,i)=>[i+1,x[3]]))}]});
+  const SC=R.stability.curve_per_epoch;
+  panel(s1,{x:768,y:20,w:360,h:370,title:"安定性",note:"別に学習した地図どうしで、近い10食材が同じ割合",xlab:"周",ylab:"同じ割合",xs:[1,E],xticks:[1,5,10],ylim:[.7,1],ticksY:[.7,.85,1],fmt:pct,
+    series:[{color:C.s2,pts:SC["5"].map((v,i)=>[i+1,v]),label:"5回分",dy:-4},{color:C.s1,pts:SC["1"].map((v,i)=>[i+1,v]),label:"1回",dy:12}]});
+  // 図2 回数
+  const Rs=R.settings.R;
+  const s2=fig(2,"学習を何回やり直して合わせるか","同じ設定で R 回学習し、それぞれの数字をつなげて1つの地図にする。今の地図は 5回。");
+  const st=R.stability.by_R;
+  panel(s2,{x:0,y:20,w:360,h:370,title:"安定性",note:"線の太い帯は、比べた組の最小〜最大",xlab:"回数 R",ylab:"同じ割合",xs:[0,10],xticks:Rs,ylim:[.6,1],ticksY:[.6,.8,1],fmt:pct,
+    series:[{color:C.s2,pts:Rs.map(r=>[r,st[r].mean]),band:Rs.map(r=>[r,st[r].min,st[r].max]),values:1}]});
+  const ac=R.accuracy.by_R;
+  const rr=Rs.map(r=>[r,ac[r].mean[3]]),rv=Rs.flatMap(r=>ac[r].per_split.map(x=>x[3]));
+  const a=Math.floor(Math.min(...rv)/5)*5,b=Math.ceil(Math.max(...rv)/5)*5;
+  panel(s2,{x:384,y:20,w:360,h:370,title:"当てる力（珍しい食材）",note:"順位の中央値、3通りの分け方の平均。小さいほど良い",xlab:"回数 R",ylab:"順位の中央値",xs:[0,10],xticks:Rs,ylim:[b,a],ticksY:[a,(a+b)/2,b],fmt:v=>Math.round(v)+"位",
+    series:[{color:C.s1,pts:rr,band:Rs.map(r=>{const v=ac[r].per_split.map(x=>x[3]);return[r,Math.min(...v),Math.max(...v)]}),values:1}]});
+  const hh=Rs.map(r=>[r,ac[r].mean[2]]),hv=Rs.flatMap(r=>ac[r].per_split.map(x=>x[2]));
+  const c=Math.floor(Math.min(...hv)*20)/20,d=Math.ceil(Math.max(...hv)*20)/20;
+  panel(s2,{x:768,y:20,w:360,h:370,title:"上位10位に入った割合（珍しい食材）",note:"大きいほど良い",xlab:"回数 R",ylab:"割合",xs:[0,10],xticks:Rs,ylim:[c,d],ticksY:[c,(c+d)/2,d],fmt:pct,
+    series:[{color:C.s1,pts:hh,band:Rs.map(r=>{const v=ac[r].per_split.map(x=>x[2]);return[r,Math.min(...v),Math.max(...v)]}),values:1}]});
+  document.title="ok";
+});
+</script>
+</body></html>

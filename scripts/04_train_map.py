@@ -88,7 +88,8 @@ def walk(layers, probs, jp_k, starts, length, rng):
     return np.stack(out, 1)
 
 
-def train(edge_layers, seed=0, dim=64, epochs=6, walks=10, length=24, window=2, neg=8, batch=32768):
+def train(edge_layers, seed=0, dim=64, epochs=6, walks=10, length=24, window=2, neg=8, batch=32768, on_epoch=None):
+    """on_epoch(ep, names, vec, loss) を渡すと、1周ごとに途中の結果を受け取れる（学習曲線用）"""
     rng = np.random.default_rng(seed); torch.manual_seed(seed)
     names = sorted({x for e in edge_layers.values() for p in e for x in p})
     idx = {n: i for i, n in enumerate(names)}
@@ -118,6 +119,7 @@ def train(edge_layers, seed=0, dim=64, epochs=6, walks=10, length=24, window=2, 
             if steps % 50 == 0: tot += loss.item()
             steps += 1
         print(f"  epoch {ep + 1}/{epochs} loss {tot / math.ceil(steps / 50):.3f}", flush=True)
+        if on_epoch: on_epoch(ep + 1, names, emb.weight.detach().cpu().numpy(), tot / math.ceil(steps / 50))
     return names, emb.weight.detach().cpu().numpy()
 
 
