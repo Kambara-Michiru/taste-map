@@ -65,7 +65,7 @@ flowchart TB
 
 郷土料理で一緒に使われる度合い（NPMI）。$`k`$：両方を使う料理の数、$`c_a, c_b`$：それぞれを使う料理の数、$`N`$：料理の数。
 
-$$\mathrm{NPMI}(a,b)=\frac{\log \dfrac{k\,N}{c_a\,c_b}}{-\log \dfrac{k}{N}}$$
+$$\mathrm{NPMI}(a,b)=\frac{\log \dfrac{k N}{c_a c_b}}{-\log \dfrac{k}{N}}$$
 
 $`k \ge 2`$ かつ $`\mathrm{NPMI}>0`$ の組だけを、つながりの重み $`w_{\mathrm{jp}}(a,b)`$ にする。世界のレシピと香りの成分は、FlavorGraph の score をそのまま重みにする（0 のときは 0.1）。
 
@@ -98,7 +98,7 @@ $$\tilde{\mathbf{x}}=\frac{\mathbf{x}-\bar{\mathbf{x}}}{\lVert \mathbf{x}-\bar{\
 
 $`\theta=\arccos(\hat{\mathbf{e}}_a^{\top}\hat{\mathbf{e}}_b)`$ として、
 
-$$\mathbf{p}(t)=\frac{\sin((1-t)\theta)}{\sin\theta}\,\hat{\mathbf{e}}_a+\frac{\sin(t\theta)}{\sin\theta}\,\hat{\mathbf{e}}_b,\qquad t=\frac{k}{n+1}\ (k=1,\dots,n)$$
+$$\mathbf{p}(t)=\frac{\sin((1-t)\theta)}{\sin\theta} \hat{\mathbf{e}}_a+\frac{\sin(t\theta)}{\sin\theta} \hat{\mathbf{e}}_b,\qquad t=\frac{k}{n+1}\ (k=1,\dots,n)$$
 
 それぞれの $`\mathbf{p}(t)`$ に一番近い食材を、まだ道に出ていないものから選ぶ。紹介ページでは $`n=5`$。
 
