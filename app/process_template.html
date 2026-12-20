@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>taste-map 仕組み</title>
+<style>
+:root{--bg:#fff;--ink:#191919;--sub:#666;--line:#e7e7e7;--w:#257de0;--j:#f47230;--c:#8a8a8a;--b:#00b894;--neg:#ec4647}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+.panel{width:1200px;height:675px;margin:0 auto;padding:36px 48px;position:relative;border-bottom:1px solid var(--line)}
+h2{margin:0;font-size:30px}h2 small{font-size:18px;color:var(--sub);font-weight:400;margin-left:14px}
+svg{position:absolute;left:0;top:90px;width:1200px;height:585px;font-family:inherit}
+.key{position:absolute;right:48px;top:44px;display:flex;gap:18px;font-size:14px;color:var(--sub)}.key i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:6px}
+body.one .panel{border:0}
+</style></head><body>
+<div id="root"></div>
+<script>
+const P=/*PROCESS*/null,COL={world:"var(--w)",jp:"var(--j)",chem:"var(--c)"},NAME={world:"世界のレシピ（FlavorGraph）",jp:"郷土料理（農林水産省）",chem:"香りの成分"};
+const ns="http://www.w3.org/2000/svg",root=document.getElementById("root"),step=+new URLSearchParams(location.search).get("step");
+function el(t,a={},p,txt){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;if(p)p.append(e);return e}
+function panel(n,title,sub,keys){const d=document.createElement("div");d.className="panel";const h=document.createElement("h2");h.textContent=`${n}. ${title}`;if(sub){const s=document.createElement("small");s.textContent=sub;h.append(s)}d.append(h);
+ if(keys){const k=document.createElement("div");k.className="key";for(const x of keys){const s=document.createElement("span"),i=document.createElement("i");i.style.background=COL[x];s.append(i,NAME[x]);k.append(s)}d.append(k)}
+ const s=el("svg",{viewBox:"0 0 1200 585"});d.append(s);root.append(d);return s}
+const T=(s,x,y,t,o={})=>el("text",{x,y,"text-anchor":o.a||"middle","dominant-baseline":"middle","font-size":o.size||16,"font-weight":o.bold?700:400,fill:o.fill||"var(--ink)"},s,t);
+function chip(s,x,y,t,o={}){const w=Math.max(56,t.length*(/[A-Za-z]/.test(t)?9:17)+28);el("rect",{x:x-w/2,y:y-20,width:w,height:40,rx:20,fill:o.fill||"var(--bg)",stroke:o.stroke||"var(--line)","stroke-width":o.sw||1.5},s);T(s,x,y,t,{bold:o.bold,fill:o.tfill});return w}
+
+// 1. つながりを1つにする
+function s1(){const s=panel(1,"つながりを1つにする","しょうが のまわり",["world","jp","chem"]),cx=600,cy=290,R=230,ks=["world","jp","chem"];
+ ks.forEach((k,g)=>{const items=P.ring[k],a0=-Math.PI/2+g*2*Math.PI/3-0.85;items.forEach((it,i)=>{const a=a0+i*(1.7/(items.length-1)),x=cx+Math.cos(a)*R*1.6,y=cy+Math.sin(a)*R;
+  el("line",{x1:cx,y1:cy,x2:x,y2:y,stroke:COL[k],"stroke-width":2.5},s);chip(s,x,y,it[0],{stroke:COL[k]})})});
+ chip(s,cx,cy,"しょうが",{bold:true,stroke:"var(--ink)",sw:2.5});}
+
+// 2. 網の上を歩く
+function row(s,y,hi){const xs=[],gap=1040/(P.walk.length-1);P.walk.forEach((t,i)=>xs.push(80+i*gap));
+ P.layers.forEach((k,i)=>{el("line",{x1:xs[i]+30,y1:y,x2:xs[i+1]-30,y2:y,stroke:COL[k],"stroke-width":4,"stroke-linecap":"round"},s)});
+ P.walk.forEach((t,i)=>{const on=hi&&hi.includes(i);chip(s,xs[i],y,t,{stroke:on?"var(--ink)":"var(--line)",sw:on?2.5:1.5,bold:hi&&i===hi[0]})});return xs}
+function s2(){const s=panel(2,"網の上を歩く","しょうが から歩いた本物の道",["world","jp","chem"]);
+ const xs=row(s,240);P.layers.forEach((k,i)=>T(s,(xs[i]+xs[i+1])/2,290,`${i+1}`,{size:13,fill:"var(--sub)"}));
+ T(s,600,400,"どのつながりを通るかは、毎回ランダムに選ぶ。これを何度もくり返す。",{size:18,fill:"var(--sub)"});}
+
+// 3. 近くに出てくる食材を覚える
+function s3(){const s=panel(3,"近くに出てくる食材を覚える"),c=1,win=[0,2,3];const xs=row(s,70,[c,...win]);
+ win.forEach(i=>{el("path",{d:`M${xs[c]},95 Q${(xs[c]+xs[i])/2},${150} ${xs[i]},95`,fill:"none",stroke:"var(--ink)","stroke-width":1.5},s)});
+ T(s,(xs[0]+xs[3])/2,165,"となりに出てきた食材どうしの数字を、近づける",{size:15,fill:"var(--sub)"});
+ const names=Object.keys(P.vec),cw=10,x0=250;T(s,x0+32*cw,232,"64個の数字",{size:14,fill:"var(--sub)"});
+ names.forEach((n,r)=>{const y=262+r*72,v=P.vec[n],m=Math.max(...v.map(Math.abs));T(s,x0-24,y+18,n,{a:"end",bold:r===0,size:18});
+  v.forEach((x,i)=>{const t=Math.abs(x)/m,col=x>0?"37,125,224":"236,70,71";el("rect",{x:x0+i*cw,y,width:cw-1,height:36,fill:`rgba(${col},${0.12+0.88*t})`},s)});
+  if(r)T(s,x0+64*cw+24,y+18,`しょうがとの近さ ${P.sim[n].toFixed(2)}`,{a:"start",size:15,fill:"var(--sub)"})});}
+
+// 4・5 は地図のデータを使う
+fetch("data.json").then(r=>r.json()).then(D=>{const dim=D.dim,raw=new Int8Array(Uint8Array.from(atob(D.vec),c=>c.charCodeAt(0)).buffer);
+ const N=D.nodes.map((n,i)=>({i,name:n[0],kind:n[1],dishes:n[2],x:n[3],y:n[4]})),V=N.map((_,i)=>{const v=Float32Array.from(raw.subarray(i*dim,i*dim+dim)),l=Math.hypot(...v);return v.map(x=>x/l)});
+ const dot=(a,b)=>{let s=0;for(let i=0;i<dim;i++)s+=a[i]*b[i];return s},by=new Map(N.map(n=>[n.name,n.i]));
+ function walk(a,b,n){const t=Math.acos(Math.min(1,dot(V[a],V[b]))),s=Math.sin(t),out=[a],skip=new Set([a,b]);for(let k=1;k<=n;k++){const u=k/(n+1),p=V[a].map((x,i)=>(Math.sin((1-u)*t)*x+Math.sin(u*t)*V[b][i])/s);let best=-2,j=0;for(let i=0;i<N.length;i++)if(!skip.has(i)){const d=dot(p,V[i]);if(d>best){best=d;j=i}}skip.add(j);out.push(j)}return[...out,b]}
+ const X=N.map(n=>n.x),Y=N.map(n=>n.y),mx=Math.min(...X),Mx=Math.max(...X),my=Math.min(...Y),My=Math.max(...Y);
+ function map(s,box,on){const k=Math.min(box.w/(Mx-mx),box.h/(My-my)),ox=box.x+(box.w-(Mx-mx)*k)/2,oy=box.y+(box.h-(My-my)*k)/2,px=n=>ox+(n.x-mx)*k,py=n=>oy+(n.y-my)*k,C={w:"var(--w)",j:"var(--j)",b:"var(--b)"};
+  for(const n of N)el("circle",{cx:px(n),cy:py(n),r:3.2,fill:C[n.kind],opacity:on?0.22:0.75},s);return{px,py,C}}
+ if(!step||step===4){const s=panel(4,"あいだを歩く","しそ から バジル まで"),a=by.get("しそ"),b=by.get("バジル"),path=walk(a,b,5),m=map(s,{x:40,y:0,w:640,h:470},true);
+  el("polyline",{points:path.map(i=>`${m.px(N[i])},${m.py(N[i])}`).join(" "),fill:"none",stroke:"var(--ink)","stroke-width":2},s);
+  path.forEach(i=>{el("circle",{cx:m.px(N[i]),cy:m.py(N[i]),r:7,fill:m.C[N[i].kind],stroke:"var(--bg)","stroke-width":2},s)});
+  [[path[0],-1],[path[path.length-1],1]].forEach(([i])=>T(s,m.px(N[i]),m.py(N[i])-18,N[i].name,{bold:true,size:15}));
+  const x0=740,x1=1130,y=60;el("line",{x1:x0,y1:y,x2:x1,y2:y,stroke:"var(--line)","stroke-width":3},s);
+  path.forEach((i,k)=>{const x=x0+(x1-x0)*k/(path.length-1),end=k===0||k===path.length-1;el("circle",{cx:x,cy:y,r:end?9:6,fill:end?"var(--ink)":"var(--bg)",stroke:"var(--ink)","stroke-width":2},s);
+   el("line",{x1:x,y1:y+12,x2:x,y2:110+k*52,stroke:"var(--line)"},s);chip(s,x,130+k*52-10,N[i].name,{stroke:m.C[N[i].kind]})});
+  T(s,(x0+x1)/2,25,"2つの食材の数字のあいだを、少しずつ動く",{size:14,fill:"var(--sub)"});}
+ if(!step||step===5){const s=panel(5,"平面に描く","64個の数字 → 2つの数字（UMAP）"),m=map(s,{x:60,y:0,w:1080,h:520},false);
+  const L=["しょうが","しそ","みょうが","山椒","味噌","醤油","昆布","抹茶","チョコレート","バジル","ブルーチーズ","いちご","レモン","オレガノ","パルメザンチーズ","バニラ","米","大根"];
+  const taken=[];for(const t of L){const n=N[by.get(t)];if(!n)continue;const x=m.px(n),y=m.py(n);el("circle",{cx:x,cy:y,r:6,fill:m.C[n.kind],stroke:"var(--bg)","stroke-width":2},s);taken.push([x-7,y-7,x+7,y+7])}
+  for(const t of L){const n=N[by.get(t)];if(!n)continue;const x=m.px(n),y=m.py(n),w=t.length*16;
+   for(const[a,b,an]of[[x+10,y,"start"],[x-10,y,"end"],[x,y-18,"middle"],[x,y+18,"middle"],[x+10,y-16,"start"],[x+10,y+16,"start"],[x-10,y-16,"end"],[x-10,y+16,"end"]]){
+    const l=an=="start"?a:an=="end"?a-w:a-w/2,bx=[l-2,b-10,l+w+2,b+10];if(taken.some(o=>o[0]<bx[2]&&o[2]>bx[0]&&o[1]<bx[3]&&o[3]>bx[1]))continue;
+    taken.push(bx);el("rect",{x:bx[0],y:bx[1],width:bx[2]-bx[0],height:20,fill:"var(--bg)",opacity:.8,rx:3},s);T(s,a,b,t,{a:an,size:15,bold:true});break}}
+  const k=el("g",{},s);[["j","郷土料理だけ"],["b","両方にある"],["w","世界のレシピだけ"]].forEach(([c,t],i)=>{el("circle",{cx:900+i*0,cy:470+i*26,r:6,fill:m.C[c]},k);T(k,914,470+i*26,t,{a:"start",size:14,fill:"var(--sub)"})});}
+});
+if(step)document.body.className="one";
+if(!step||step===1)s1();if(!step||step===2)s2();if(!step||step===3)s3();
+</script></body></html>

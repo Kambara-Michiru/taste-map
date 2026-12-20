@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>taste-map 仕組み</title>
+<style>
+:root{--bg:#fff;--ink:#191919;--sub:#666;--line:#e7e7e7;--w:#257de0;--j:#f47230;--c:#8a8a8a;--b:#00b894;--neg:#ec4647}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+.panel{width:1200px;height:675px;margin:0 auto;padding:36px 48px;position:relative;border-bottom:1px solid var(--line)}
+h2{margin:0;font-size:30px}h2 small{font-size:18px;color:var(--sub);font-weight:400;margin-left:14px}
+svg{position:absolute;left:0;top:90px;width:1200px;height:585px;font-family:inherit}
+.key{position:absolute;right:48px;top:44px;display:flex;gap:18px;font-size:14px;color:var(--sub)}.key i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:6px}
+body.one .panel{border:0}
+</style></head><body>
+<div id="root"></div>
+<script>
+const P={"ring": {"world": [["酒", 0.38], ["ごま油", 0.37], ["クローブ", 0.36], ["片栗粉", 0.36], ["醤油", 0.36], ["みりん", 0.34]], "jp": [["しそ", 20], ["いわし", 6], ["にんにく", 8], ["おから", 5], ["そうめん", 6], ["みょうが", 7]], "chem": [["Borneol", 0.1], ["Citral", 0.1], ["Geraniol", 0.1], ["gingerol", 0.1], ["Linalool", 0.1], ["Myrcene", 0.1]]}, "walk": ["しょうが", "しそ", "ねぎ", "apigenin", "ミント", "きゅうり", "マヨネーズ", "卵", "キャベツ", "サラダ油"], "layers": ["jp", "world", "chem", "chem", "world", "jp", "jp", "jp", "jp"], "vec": {"しょうが": [-0.023000000044703484, -0.14399999380111694, -0.02500000037252903, 0.019999999552965164, -0.1599999964237213, 0.0020000000949949026, -0.20499999821186066, 0.1340000033378601, -0.18299999833106995, 0.12399999797344208, -0.15399999916553497, -0.035999998450279236, -0.008999999612569809, -0.003000000026077032, -0.12200000137090683, 0.0010000000474974513, -0.004000000189989805, -0.12800000607967377, -0.19300000369548798, 0.04899999871850014, 0.020999999716877937, -0.04100000113248825, 0.11800000071525574, 0.10499999672174454, 0.05900000035762787, -0.20200000703334808, 0.06400000303983688, 0.0010000000474974513, 0.2849999964237213, 0.13300000131130219, 0.019999999552965164, 0.019999999552965164, 0.027000000700354576, -0.019999999552965164, -0.08299999684095383, 0.10199999809265137, -0.029999999329447746, -0.003000000026077032, -0.04500000178813934, -0.37599998712539673, 0.027000000700354576, -0.15700000524520874, 0.2849999964237213, -0.06800000369548798, 0.2199999988079071, 0.1850000023841858, 0.10199999809265137, 0.007000000216066837, -0.0020000000949949026, -0.16099999845027924, 0.04699999839067459, 0.08100000023841858, -0.003000000026077032, 0.02500000037252903, 0.18799999356269836, -0.07900000363588333, -0.20200000703334808, -0.14499999582767487, 0.1889999955892563, -0.04899999871850014, 0.0560000017285347, -0.026000000536441803, -0.03799999877810478, 0.1509999930858612], "てんさい糖": [0.0729999989271164, -0.1080000028014183, 0.009999999776482582, -0.07699999958276749, -0.0689999982714653, -0.07100000232458115, -0.17900000512599945, 0.06199999898672104, -0.2549999952316284, 0.1459999978542328, -0.16899999976158142, -0.008999999612569809, -0.03400000184774399, 0.10400000214576721, -0.14800000190734863, 0.028999999165534973, -0.017999999225139618, -0.15700000524520874, -0.1940000057220459, -0.03500000014901161, -0.00800000037997961, -0.03200000151991844, 0.05900000035762787, 0.02199999988079071, 0.017000000923871994, -0.12999999523162842, 0.023000000044703484, -0.03500000014901161, 0.29600000381469727, 0.12099999934434891, 0.008999999612569809, -0.00800000037997961, -0.05999999865889549, -0.0020000000949949026, -0.057999998331069946, 0.18199999630451202, -0.061000000685453415, 0.07699999958276749, -0.10000000149011612, -0.27399998903274536, 0.1289999932050705, -0.23199999332427979, 0.19599999487400055, -0.06400000303983688, 0.14499999582767487, 0.09799999743700027, 0.17299999296665192, 0.07000000029802322, 0.02500000037252903, -0.18299999833106995, 0.05900000035762787, 0.06499999761581421, 0.10499999672174454, 0.05000000074505806, 0.10300000011920929, -0.11999999731779099, -0.296999990940094, -0.05000000074505806, 0.16200000047683716, -0.10000000149011612, 0.17900000512599945, 0.12099999934434891, -0.009999999776482582, 0.15299999713897705], "カツオ": [0.13600000739097595, -0.10400000214576721, -0.12700000405311584, -0.09799999743700027, -0.08699999749660492, 0.017000000923871994, -0.2540000081062317, 0.05900000035762787, -0.2070000022649765, 0.06400000303983688, -0.06599999964237213, -0.03999999910593033, -0.04100000113248825, 0.06199999898672104, -0.09700000286102295, 0.10400000214576721, -0.041999999433755875, -0.08100000023841858, -0.1850000023841858, -0.009999999776482582, 0.01899999938905239, 0.07800000160932541, 0.13699999451637268, 0.007000000216066837, 0.11100000143051147, -0.1679999977350235, 0.12800000607967377, -0.06700000166893005, 0.28600001335144043, 0.15199999511241913, -0.03099999949336052, -0.027000000700354576, -0.1550000011920929, 0.03999999910593033, -0.027000000700354576, 0.2290000021457672, 0.004999999888241291, 0.08799999952316284, -0.009999999776482582, -0.33399999141693115, 0.2280000001192093, -0.1509999930858612, 0.13600000739097595, -0.13600000739097595, 0.12099999934434891, 0.06400000303983688, 0.057999998331069946, 0.06700000166893005, 0.01899999938905239, -0.14900000393390656, 0.19200000166893005, 0.032999999821186066, 0.0430000014603138, 0.09399999678134918, 0.07800000160932541, -0.09399999678134918, -0.26499998569488525, -0.007000000216066837, 0.017000000923871994, -0.03400000184774399, 0.14100000262260437, 0.1080000028014183, 0.08299999684095383, 0.1459999978542328], "チョコレート": [-0.0689999982714653, 0.07800000160932541, 0.0729999989271164, 0.22100000083446503, -0.18700000643730164, -0.009999999776482582, 0.04899999871850014, -0.02199999988079071, -0.23600000143051147, 0.006000000052154064, 0.18299999833106995, -0.017999999225139618, 0.026000000536441803, -0.06700000166893005, -0.041999999433755875, -0.010999999940395355, 0.07100000232458115, -0.0689999982714653, 0.15199999511241913, 0.08799999952316284, -0.1379999965429306, -0.28700000047683716, -0.10700000077486038, -0.052000001072883606, 0.1589999943971634, -0.12600000202655792, 0.20499999821186066, 0.0010000000474974513, 0.01899999938905239, 0.24400000274181366, -0.1679999977350235, 0.024000000208616257, -0.004999999888241291, 0.20600000023841858, 0.0949999988079071, -0.07100000232458115, 0.05400000140070915, -0.061000000685453415, 0.10700000077486038, 0.004000000189989805, -0.20399999618530273, 0.15800000727176666, 0.05000000074505806, -0.11999999731779099, -0.16200000047683716, -0.009999999776482582, -0.04600000008940697, 0.052000001072883606, -0.19900000095367432, -0.026000000536441803, 0.008999999612569809, -0.14000000059604645, -0.34200000762939453, -0.0729999989271164, 0.17499999701976776, -0.09399999678134918, 0.007000000216066837, 0.10300000011920929, -0.1550000011920929, -0.0020000000949949026, 0.06300000101327896, 0.06599999964237213, 0.12700000405311584, -0.0430000014603138]}, "sim": {"しょうが": 1.0, "てんさい糖": 0.87, "カツオ": 0.77, "チョコレート": -0.02}},COL={world:"var(--w)",jp:"var(--j)",chem:"var(--c)"},NAME={world:"世界のレシピ（FlavorGraph）",jp:"郷土料理（農林水産省）",chem:"香りの成分"};
+const ns="http://www.w3.org/2000/svg",root=document.getElementById("root"),step=+new URLSearchParams(location.search).get("step");
+function el(t,a={},p,txt){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;if(p)p.append(e);return e}
+function panel(n,title,sub,keys){const d=document.createElement("div");d.className="panel";const h=document.createElement("h2");h.textContent=`${n}. ${title}`;if(sub){const s=document.createElement("small");s.textContent=sub;h.append(s)}d.append(h);
+ if(keys){const k=document.createElement("div");k.className="key";for(const x of keys){const s=document.createElement("span"),i=document.createElement("i");i.style.background=COL[x];s.append(i,NAME[x]);k.append(s)}d.append(k)}
+ const s=el("svg",{viewBox:"0 0 1200 585"});d.append(s);root.append(d);return s}
+const T=(s,x,y,t,o={})=>el("text",{x,y,"text-anchor":o.a||"middle","dominant-baseline":"middle","font-size":o.size||16,"font-weight":o.bold?700:400,fill:o.fill||"var(--ink)"},s,t);
+function chip(s,x,y,t,o={}){const w=Math.max(56,t.length*(/[A-Za-z]/.test(t)?9:17)+28);el("rect",{x:x-w/2,y:y-20,width:w,height:40,rx:20,fill:o.fill||"var(--bg)",stroke:o.stroke||"var(--line)","stroke-width":o.sw||1.5},s);T(s,x,y,t,{bold:o.bold,fill:o.tfill});return w}
+
+// 1. つながりを1つにする
+function s1(){const s=panel(1,"つながりを1つにする","しょうが のまわり",["world","jp","chem"]),cx=600,cy=290,R=230,ks=["world","jp","chem"];
+ ks.forEach((k,g)=>{const items=P.ring[k],a0=-Math.PI/2+g*2*Math.PI/3-0.85;items.forEach((it,i)=>{const a=a0+i*(1.7/(items.length-1)),x=cx+Math.cos(a)*R*1.6,y=cy+Math.sin(a)*R;
+  el("line",{x1:cx,y1:cy,x2:x,y2:y,stroke:COL[k],"stroke-width":2.5},s);chip(s,x,y,it[0],{stroke:COL[k]})})});
+ chip(s,cx,cy,"しょうが",{bold:true,stroke:"var(--ink)",sw:2.5});}
+
+// 2. 網の上を歩く
+function row(s,y,hi){const xs=[],gap=1040/(P.walk.length-1);P.walk.forEach((t,i)=>xs.push(80+i*gap));
+ P.layers.forEach((k,i)=>{el("line",{x1:xs[i]+30,y1:y,x2:xs[i+1]-30,y2:y,stroke:COL[k],"stroke-width":4,"stroke-linecap":"round"},s)});
+ P.walk.forEach((t,i)=>{const on=hi&&hi.includes(i);chip(s,xs[i],y,t,{stroke:on?"var(--ink)":"var(--line)",sw:on?2.5:1.5,bold:hi&&i===hi[0]})});return xs}
+function s2(){const s=panel(2,"網の上を歩く","しょうが から歩いた本物の道",["world","jp","chem"]);
+ const xs=row(s,240);P.layers.forEach((k,i)=>T(s,(xs[i]+xs[i+1])/2,290,`${i+1}`,{size:13,fill:"var(--sub)"}));
+ T(s,600,400,"どのつながりを通るかは、毎回ランダムに選ぶ。これを何度もくり返す。",{size:18,fill:"var(--sub)"});}
+
+// 3. 近くに出てくる食材を覚える
+function s3(){const s=panel(3,"近くに出てくる食材を覚える"),c=1,win=[0,2,3];const xs=row(s,70,[c,...win]);
+ win.forEach(i=>{el("path",{d:`M${xs[c]},95 Q${(xs[c]+xs[i])/2},${150} ${xs[i]},95`,fill:"none",stroke:"var(--ink)","stroke-width":1.5},s)});
+ T(s,(xs[0]+xs[3])/2,165,"となりに出てきた食材どうしの数字を、近づける",{size:15,fill:"var(--sub)"});
+ const names=Object.keys(P.vec),cw=10,x0=250;T(s,x0+32*cw,232,"64個の数字",{size:14,fill:"var(--sub)"});
+ names.forEach((n,r)=>{const y=262+r*72,v=P.vec[n],m=Math.max(...v.map(Math.abs));T(s,x0-24,y+18,n,{a:"end",bold:r===0,size:18});
+  v.forEach((x,i)=>{const t=Math.abs(x)/m,col=x>0?"37,125,224":"236,70,71";el("rect",{x:x0+i*cw,y,width:cw-1,height:36,fill:`rgba(${col},${0.12+0.88*t})`},s)});
+  if(r)T(s,x0+64*cw+24,y+18,`しょうがとの近さ ${P.sim[n].toFixed(2)}`,{a:"start",size:15,fill:"var(--sub)"})});}
+
+// 4・5 は地図のデータを使う
+fetch("data.json").then(r=>r.json()).then(D=>{const dim=D.dim,raw=new Int8Array(Uint8Array.from(atob(D.vec),c=>c.charCodeAt(0)).buffer);
+ const N=D.nodes.map((n,i)=>({i,name:n[0],kind:n[1],dishes:n[2],x:n[3],y:n[4]})),V=N.map((_,i)=>{const v=Float32Array.from(raw.subarray(i*dim,i*dim+dim)),l=Math.hypot(...v);return v.map(x=>x/l)});
+ const dot=(a,b)=>{let s=0;for(let i=0;i<dim;i++)s+=a[i]*b[i];return s},by=new Map(N.map(n=>[n.name,n.i]));
+ function walk(a,b,n){const t=Math.acos(Math.min(1,dot(V[a],V[b]))),s=Math.sin(t),out=[a],skip=new Set([a,b]);for(let k=1;k<=n;k++){const u=k/(n+1),p=V[a].map((x,i)=>(Math.sin((1-u)*t)*x+Math.sin(u*t)*V[b][i])/s);let best=-2,j=0;for(let i=0;i<N.length;i++)if(!skip.has(i)){const d=dot(p,V[i]);if(d>best){best=d;j=i}}skip.add(j);out.push(j)}return[...out,b]}
+ const X=N.map(n=>n.x),Y=N.map(n=>n.y),mx=Math.min(...X),Mx=Math.max(...X),my=Math.min(...Y),My=Math.max(...Y);
+ function map(s,box,on){const k=Math.min(box.w/(Mx-mx),box.h/(My-my)),ox=box.x+(box.w-(Mx-mx)*k)/2,oy=box.y+(box.h-(My-my)*k)/2,px=n=>ox+(n.x-mx)*k,py=n=>oy+(n.y-my)*k,C={w:"var(--w)",j:"var(--j)",b:"var(--b)"};
+  for(const n of N)el("circle",{cx:px(n),cy:py(n),r:3.2,fill:C[n.kind],opacity:on?0.22:0.75},s);return{px,py,C}}
+ if(!step||step===4){const s=panel(4,"あいだを歩く","しそ から バジル まで"),a=by.get("しそ"),b=by.get("バジル"),path=walk(a,b,5),m=map(s,{x:40,y:0,w:640,h:470},true);
+  el("polyline",{points:path.map(i=>`${m.px(N[i])},${m.py(N[i])}`).join(" "),fill:"none",stroke:"var(--ink)","stroke-width":2},s);
+  path.forEach(i=>{el("circle",{cx:m.px(N[i]),cy:m.py(N[i]),r:7,fill:m.C[N[i].kind],stroke:"var(--bg)","stroke-width":2},s)});
+  [[path[0],-1],[path[path.length-1],1]].forEach(([i])=>T(s,m.px(N[i]),m.py(N[i])-18,N[i].name,{bold:true,size:15}));
+  const x0=740,x1=1130,y=60;el("line",{x1:x0,y1:y,x2:x1,y2:y,stroke:"var(--line)","stroke-width":3},s);
+  path.forEach((i,k)=>{const x=x0+(x1-x0)*k/(path.length-1),end=k===0||k===path.length-1;el("circle",{cx:x,cy:y,r:end?9:6,fill:end?"var(--ink)":"var(--bg)",stroke:"var(--ink)","stroke-width":2},s);
+   el("line",{x1:x,y1:y+12,x2:x,y2:110+k*52,stroke:"var(--line)"},s);chip(s,x,130+k*52-10,N[i].name,{stroke:m.C[N[i].kind]})});
+  T(s,(x0+x1)/2,25,"2つの食材の数字のあいだを、少しずつ動く",{size:14,fill:"var(--sub)"});}
+ if(!step||step===5){const s=panel(5,"平面に描く","64個の数字 → 2つの数字（UMAP）"),m=map(s,{x:60,y:0,w:1080,h:520},false);
+  const L=["しょうが","しそ","みょうが","山椒","味噌","醤油","昆布","抹茶","チョコレート","バジル","ブルーチーズ","いちご","レモン","オレガノ","パルメザンチーズ","バニラ","米","大根"];
+  const taken=[];for(const t of L){const n=N[by.get(t)];if(!n)continue;const x=m.px(n),y=m.py(n);el("circle",{cx:x,cy:y,r:6,fill:m.C[n.kind],stroke:"var(--bg)","stroke-width":2},s);taken.push([x-7,y-7,x+7,y+7])}
+  for(const t of L){const n=N[by.get(t)];if(!n)continue;const x=m.px(n),y=m.py(n),w=t.length*16;
+   for(const[a,b,an]of[[x+10,y,"start"],[x-10,y,"end"],[x,y-18,"middle"],[x,y+18,"middle"],[x+10,y-16,"start"],[x+10,y+16,"start"],[x-10,y-16,"end"],[x-10,y+16,"end"]]){
+    const l=an=="start"?a:an=="end"?a-w:a-w/2,bx=[l-2,b-10,l+w+2,b+10];if(taken.some(o=>o[0]<bx[2]&&o[2]>bx[0]&&o[1]<bx[3]&&o[3]>bx[1]))continue;
+    taken.push(bx);el("rect",{x:bx[0],y:bx[1],width:bx[2]-bx[0],height:20,fill:"var(--bg)",opacity:.8,rx:3},s);T(s,a,b,t,{a:an,size:15,bold:true});break}}
+  const k=el("g",{},s);[["j","郷土料理だけ"],["b","両方にある"],["w","世界のレシピだけ"]].forEach(([c,t],i)=>{el("circle",{cx:900+i*0,cy:470+i*26,r:6,fill:m.C[c]},k);T(k,914,470+i*26,t,{a:"start",size:14,fill:"var(--sub)"})});}
+});
+if(step)document.body.className="one";
+if(!step||step===1)s1();if(!step||step===2)s2();if(!step||step===3)s3();
+</script></body></html>
